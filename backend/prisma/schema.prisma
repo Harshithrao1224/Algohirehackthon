@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  type        String
+  data        Json
+  createdAt   DateTime @default(now())
+  processedAt DateTime?
+  status      String   @default("pending")
+  deliveries  DeliveryLog[]
+  // unique hash for idempotency (could be provided by source system)
+  sourceKey   String?  @unique
+  idxTypeCreatedAt String @default("") @ignore
+}
+
+model Subscription {
+  id           String   @id @default(cuid())
+  name         String
+  endpointUrl  String
+  secret       String
+  eventTypes   String[]
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  deliveries   DeliveryLog[]
+}
+
+model DeliveryLog {
+  id             String   @id @default(cuid())
+  event          Event    @relation(fields: [eventId], references: [id])
+  eventId        String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  subscriptionId String
+  attempt        Int
+  status         String   // success | failed
+  responseStatus Int?
+  responseBody   String?
+  errorMessage   String?
+  latencyMs      Int?
+  createdAt      DateTime @default(now())
+}
+
+// Indexes for performance
+// Add manual indexes via migrations (e.g., on Event.type, DeliveryLog.subscriptionId, DeliveryLog.status)
